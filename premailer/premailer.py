@@ -477,8 +477,7 @@ class Premailer(object):
 
         return css_body
 
-    def _style_to_basic_html_attributes(self, element, style_content,
-                                        force=False):
+    def _style_to_basic_html_attributes(self, element, style_content, force=False):
         """given an element and styles like
         'background-color:red; font-family:Arial' turn some of that into HTML
         attributes. like 'bgcolor', etc.
@@ -486,37 +485,71 @@ class Premailer(object):
         Note, the style_content can contain pseudoclasses like:
         '{color:red; border:1px solid green} :visited{border:1px solid green}'
         """
-        if (
-            style_content.count('}') and
-            style_content.count('{') == style_content.count('}')
-        ):
-            style_content = style_content.split('}')[0][1:]
-
-        attributes = OrderedDict()
-        for key, value in [x.split(':') for x in style_content.split(';')
-                           if len(x.split(':')) == 2]:
-            key = key.strip()
-
-            if key == 'text-align':
-                attributes['align'] = value.strip()
-            elif key == 'vertical-align':
-                attributes['valign'] = value.strip()
-            elif key == 'background-color':
-                attributes['bgcolor'] = value.strip()
-            elif key == 'width' or key == 'height':
-                value = value.strip()
-                if value.endswith('px'):
+        if not style_content:
+            return
+    
+        # Extract the main CSS properties (before any pseudoclasses)
+        main_styles = style_content.split('}')[0].strip()
+        if main_styles.startswith('{'):
+            main_styles = main_styles[1:]
+    
+        # Parse CSS properties into key-value pairs
+        properties = {}
+        for prop in main_styles.split(';'):
+            prop = prop.strip()
+            if ':' in prop:
+                key, value = prop.split(':', 1)
+                properties[key.strip().lower()] = value.strip()
+    
+        # Map CSS properties to HTML attributes
+        css_to_html_map = {
+            'background-color': 'bgcolor',
+            'color': 'color',
+            'width': 'width',
+            'height': 'height',
+            'text-align': 'align',
+            'vertical-align': 'valign',
+            'border': 'border',
+            'border-width': 'border',
+            'cellpadding': 'cellpadding',
+            'cellspacing': 'cellspacing',
+        }
+    
+        # Convert applicable CSS properties to HTML attributes
+        for css_prop, html_attr in css_to_html_map.items():
+            if css_prop in properties and html_attr not in self.disable_basic_attributes:
+                value = properties[css_prop]
+            
+                # Clean up the value (remove !important, px units for some attributes)
+                value = value.replace('!important', '').strip()
+            
+                # For certain attributes, remove 'px' unit
+                if html_attr in ['width', 'height', 'border'] and value.endswith('px'):
                     value = value[:-2]
-                attributes[key] = value
-
-        for key, value in attributes.items():
-            if (
-                key in element.attrib and not force or
-                key in self.disable_basic_attributes
-            ):
-                # already set, don't dare to overwrite
-                continue
-            element.attrib[key] = value
+            
+                # Only set if force=True or attribute doesn't exist
+                if force or html_attr not in element.attrib:
+                    # Special handling for table-related elements
+                    tag_name = element.tag.lower()
+                
+                    # bgcolor is valid for table, tr, td, th elements
+                    if html_attr == 'bgcolor' and tag_name in ['table', 'tr', 'td', 'th']:
+                        element.attrib[html_attr] = value
+                    # color attribute for font-like styling (less common in HTML)
+                    elif html_attr == 'color' and tag_name in ['font']:
+                        element.attrib[html_attr] = value
+                    # width/height for img, table, td, th elements
+                    elif html_attr in ['width', 'height'] and tag_name in ['img', 'table', 'td', 'th']:
+                        element.attrib[html_attr] = value
+                    # align for table, tr, td, th, p, div elements
+                    elif html_attr == 'align' and tag_name in ['table', 'tr', 'td', 'th', 'p', 'div']:
+                        element.attrib[html_attr] = value
+                    # valign for tr, td, th elements
+                    elif html_attr == 'valign' and tag_name in ['tr', 'td', 'th']:
+                        element.attrib[html_attr] = value
+                    # border for table elements
+                    elif html_attr == 'border' and tag_name == 'table':
+                        element.attrib[html_attr] = value
 
     def _css_rules_to_string(self, rules):
         """given a list of css rules returns a css string
