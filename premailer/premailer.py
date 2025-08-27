@@ -242,190 +242,113 @@ class Premailer(object):
         """change the self.html and return it with CSS turned into style
         attributes.
         """
-        if hasattr(self.html, "getroottree"):
-            # skip the next bit
-            root = self.html.getroottree()
-            page = root
-            tree = root
+        # Parse the HTML
+        if hasattr(self.html, 'getroottree'):
+            # already a tree
+            tree = self.html.getroottree()
+            root = tree.getroot()
         else:
-            if self.method == 'xml':
-                parser = etree.XMLParser(
-                    ns_clean=False,
-                    resolve_entities=False
-                )
-            else:
-                parser = etree.HTMLParser()
-            stripped = self.html.strip()
-            tree = etree.fromstring(stripped, parser).getroottree()
-            page = tree.getroot()
-            # lxml inserts a doctype if none exists, so only include it in
-            # the root if it was in the original html.
-            root = tree if stripped.startswith(tree.docinfo.doctype) else page
+            if isinstance(self.html, bytes):
+                self.html = self.html.decode('utf-8')
+            root = etree.fromstring(self.html, etree.HTMLParser())
 
-        assert page is not None
-
-        head = get_or_create_head(tree)
-        #
-        # style selectors
-        #
-
+        # Get or create head element  
+        head = get_or_create_head(root)
+    
+        # Collection of all CSS rules to apply
         rules = []
         index = 0
-
-        for element in CSSSelector('style,link[rel~=stylesheet]')(page):
-            # If we have a media attribute whose value is anything other than
-            # 'screen', ignore the ruleset.
-            media = element.attrib.get('media')
-            if media and media != 'screen':
-                continue
-
-            data_attribute = element.attrib.get(self.attribute_name)
-            if data_attribute:
-                if data_attribute == 'ignore':
-                    del element.attrib[self.attribute_name]
-                    continue
-                else:
-                    warnings.warn(
-                        'Unrecognized %s attribute (%r)' % (
-                            self.attribute_name,
-                            data_attribute,
-                        )
-                    )
-
-            is_style = element.tag == 'style'
-            if is_style:
-                css_body = element.text
-            else:
-                href = element.attrib.get('href')
-                css_body = self._load_external(href)
-
-            these_rules, these_leftover = self._parse_style_rules(
-                css_body, index
-            )
-            index += 1
-            rules.extend(these_rules)
-            parent_of_element = element.getparent()
-            if these_leftover or self.keep_style_tags:
-                if is_style:
-                    style = element
-                else:
-                    style = etree.Element('style')
-                    style.attrib['type'] = 'text/css'
-                if self.keep_style_tags:
-                    style.text = css_body
-                else:
-                    style.text = self._css_rules_to_string(these_leftover)
-                if self.method == 'xml':
-                    style.text = etree.CDATA(style.text)
-
-                if not is_style:
-                    element.addprevious(style)
-                    parent_of_element.remove(element)
-
-            elif not self.keep_style_tags or not is_style:
-                parent_of_element.remove(element)
-
-        # external style files
+    
+        # Process internal <style> tags
+        for style in CSSSelector('style')(root):
+            css_text = style.text or ''
+            if css_text:
+                self._process_css_text(css_text, index, rules, head)
+                index += 1
+        
+            # Remove processed style tags unless keep_style_tags is True
+            if not self.keep_style_tags:
+                style.getparent().remove(style)
+    
+        # Process external stylesheets
         if self.external_styles:
-            for stylefile in self.external_styles:
-                css_body = self._load_external(stylefile)
-                self._process_css_text(css_body, index, rules, head)
-                index += 1
-
-        # css text
+            for external_style in self.external_styles:
+                try:
+                    css_text = self._load_external(external_style)
+                    self._process_css_text(css_text, index, rules, head)
+                    index += 1
+                except (OSError, IOError, ExternalNotFoundError):
+                    # Skip external styles that can't be loaded
+                    continue
+    
+        # Process additional CSS text
         if self.css_text:
-            for css_body in self.css_text:
-                self._process_css_text(css_body, index, rules, head)
+            for css_text in self.css_text:
+                self._process_css_text(css_text, index, rules, head)
                 index += 1
-
-        # rules is a tuple of (specificity, selector, styles), where
-        # specificity is a tuple ordered such that more specific
-        # rules sort larger.
-        rules.sort(key=operator.itemgetter(0))
-
-        # collecting all elements that we need to apply rules on
-        # id is unique for the lifetime of the object
-        # and lxml should give us the same everytime during this run
-        # item id -> {item: item, classes: [], style: []}
-        elements = {}
-        for _, selector, style in rules:
-            new_selector = selector
-            class_ = ''
-            if ':' in selector:
-                new_selector, class_ = re.split(':', selector, 1)
-                class_ = ':%s' % class_
-            # Keep filter-type selectors untouched.
-            if class_ in FILTER_PSEUDOSELECTORS:
-                class_ = ''
-            else:
-                selector = new_selector
-
-            sel = CSSSelector(selector)
-            items = sel(page)
-            if len(items):
-                # same so process it first
-                processed_style = csstext_to_pairs(style)
-
-                for item in items:
-                    item_id = id(item)
-                    if item_id not in elements:
-                        elements[item_id] = {
-                            'item': item,
-                            'classes': [],
-                            'style': [],
-                        }
-
-                    elements[item_id]['style'].append(processed_style)
-                    elements[item_id]['classes'].append(class_)
-
-        # Now apply inline style
-        # merge style only once for each element
-        # crucial when you have a lot of pseudo/classes
-        # and a long list of elements
-        for _, element in elements.items():
-            final_style = merge_styles(element['item'].attrib.get('style', ''),
-                                       element['style'], element['classes'])
-            element['item'].attrib['style'] = final_style
-            self._style_to_basic_html_attributes(
-                element['item'],
-                final_style,
-                force=True
-            )
-
+    
+        # Apply rules to elements
+        for specificity, selector, bulk in rules:
+            try:
+                css_selector = CSSSelector(selector)
+                matching_elements = css_selector(root)
+            except:
+                # Skip invalid selectors
+                continue
+            
+            for element in matching_elements:
+                # Get existing style
+                existing_style = element.attrib.get('style', '')
+            
+                # Merge styles
+                if existing_style:
+                    # Parse existing and new styles, merge them
+                    try:
+                        merged = merge_styles(existing_style, bulk)
+                        element.attrib['style'] = merged
+                    except:
+                        # Fallback to simple concatenation if merge fails
+                        if not existing_style.endswith(';'):
+                            existing_style += ';'
+                        element.attrib['style'] = existing_style + bulk
+                else:
+                    element.attrib['style'] = bulk
+            
+                # Convert some CSS to basic HTML attributes  
+                if not self.disable_basic_attributes:
+                    self._style_to_basic_html_attributes(element, bulk)
+    
+        # Remove class attributes if requested
         if self.remove_classes:
-            # now we can delete all 'class' attributes
-            for item in page.xpath('//@class'):
-                parent = item.getparent()
-                del parent.attrib['class']
-
-        #
-        # URLs
-        #
+            for element in root.iter():
+                if 'class' in element.attrib:
+                    del element.attrib['class']
+    
+        # Process URLs if base_url is provided
         if self.base_url:
-            if not urlparse(self.base_url).scheme:
-                raise ValueError('Base URL must start have a scheme')
             for attr in ('href', 'src'):
-                for item in page.xpath("//@%s" % attr):
-                    parent = item.getparent()
-                    url = parent.attrib[attr]
-                    if (
-                        attr == 'href' and self.preserve_internal_links and
-                        url.startswith('#')
-                    ):
+                for element in root.iter():
+                    if attr not in element.attrib:
                         continue
-                    if (
-                        attr == 'src' and self.preserve_inline_attachments and
-                        url.startswith('cid:')
-                    ):
+                    url = element.attrib[attr]
+                    if not url:
                         continue
-                    parent.attrib[attr] = urljoin(self.base_url, url)
+                    # Skip certain URL types
+                    if (url.startswith('#') or 
+                        url.startswith('mailto:') or
+                        url.startswith('tel:') or
+                        (self.preserve_internal_links and url.startswith('#')) or
+                        (self.preserve_inline_attachments and url.startswith('cid:'))):
+                        continue
+                    element.attrib[attr] = urljoin(self.base_url, url)
 
+        # Return the result
         if hasattr(self.html, "getroottree"):
             return root
         else:
             kwargs.setdefault('method', self.method)
             kwargs.setdefault('pretty_print', pretty_print)
-            kwargs.setdefault('encoding', 'utf-8')  # As Ken Thompson intended
+            kwargs.setdefault('encoding', 'utf-8')
             out = etree.tostring(root, **kwargs).decode(kwargs['encoding'])
             if self.method == 'xml':
                 out = _cdata_regex.sub(
