@@ -216,26 +216,6 @@ class Premailer(object):
                 class_count = selector.count('.')
                 element_count = len(_element_selector_regex.findall(selector))
 
-                # Within one rule individual properties have different
-                # priority depending on !important.
-                # So we split each rule into two: one that includes all
-                # the !important declarations and another that doesn't.
-                for is_important, bulk in (
-                    (1, bulk_important), (0, bulk_normal)
-                ):
-                    if not bulk:
-                        # don't bother adding empty css rules
-                        continue
-                    specificity = (
-                        is_important,
-                        id_count,
-                        class_count,
-                        element_count,
-                        ruleset_index,
-                        len(rules)  # this is the rule's index number
-                    )
-                    rules.append((specificity, selector, bulk))
-
         return rules, leftover
 
     def transform(self, pretty_print=True, **kwargs):
