@@ -162,7 +162,6 @@ class Premailer(object):
             )
 
         leftover = []
-        rules = []
         # empty string
         if not css_body:
             return rules, leftover
@@ -178,20 +177,10 @@ class Premailer(object):
             # only proceed for things we recognize
             if rule.type != rule.STYLE_RULE:
                 continue
-
-            # normal means it doesn't have "!important"
-            normal_properties = [
-                prop for prop in rule.style.getProperties()
-                if prop.priority != 'important'
-            ]
             important_properties = [
                 prop for prop in rule.style.getProperties()
                 if prop.priority == 'important'
             ]
-
-            # Create three strings that we can use to add to the `rules`
-            # list later as ready blocks of css.
-            bulk_normal = join_css_properties(normal_properties)
             bulk_important = join_css_properties(important_properties)
             bulk_all = join_css_properties(
                 normal_properties + important_properties
@@ -226,14 +215,6 @@ class Premailer(object):
                     if not bulk:
                         # don't bother adding empty css rules
                         continue
-                    specificity = (
-                        is_important,
-                        id_count,
-                        class_count,
-                        element_count,
-                        ruleset_index,
-                        len(rules)  # this is the rule's index number
-                    )
                     rules.append((specificity, selector, bulk))
 
         return rules, leftover
