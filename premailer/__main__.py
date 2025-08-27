@@ -113,27 +113,8 @@ def main(args):
         options.disable_basic_attributes = (
             options.disable_basic_attributes.split()
         )
-
-    html = options.infile.read()
     if hasattr(html, 'decode'):  # Forgive me: Python 2 compatability
         html = html.decode('utf-8')
-
-    p = Premailer(
-        html=html,
-        base_url=options.base_url,
-        preserve_internal_links=options.preserve_internal_links,
-        exclude_pseudoclasses=options.exclude_pseudoclasses,
-        keep_style_tags=options.keep_style_tags,
-        include_star_selectors=options.include_star_selectors,
-        remove_classes=options.remove_classes,
-        strip_important=options.strip_important,
-        external_styles=options.external_styles,
-        css_text=options.css_text,
-        method=options.method,
-        base_path=options.base_path,
-        disable_basic_attributes=options.disable_basic_attributes,
-        disable_validation=options.disable_validation
-    )
     options.outfile.write(p.transform(pretty_print=options.pretty))
     return 0
 
