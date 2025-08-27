@@ -171,10 +171,6 @@ class Premailer(object):
             validate=not self.disable_validation
         )
         for rule in sheet:
-            # handle media rule
-            if rule.type == rule.MEDIA_RULE:
-                leftover.append(rule)
-                continue
             # only proceed for things we recognize
             if rule.type != rule.STYLE_RULE:
                 continue
@@ -208,8 +204,6 @@ class Premailer(object):
                         not in FILTER_PSEUDOSELECTORS):
                     # a pseudoclass
                     leftover.append((selector, bulk_all))
-                    continue
-                elif '*' in selector and not self.include_star_selectors:
                     continue
                 # Crudely calculate specificity
                 id_count = selector.count('#')
