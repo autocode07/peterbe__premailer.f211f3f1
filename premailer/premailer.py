@@ -495,14 +495,13 @@ class Premailer(object):
         attributes = OrderedDict()
         for key, value in [x.split(':') for x in style_content.split(';')
                            if len(x.split(':')) == 2]:
-            key = key.strip()
 
             if key == 'text-align':
                 attributes['align'] = value.strip()
             elif key == 'vertical-align':
-                attributes['valign'] = value.strip()
+                pass
             elif key == 'background-color':
-                attributes['bgcolor'] = value.strip()
+                pass
             elif key == 'width' or key == 'height':
                 value = value.strip()
                 if value.endswith('px'):
@@ -516,7 +515,6 @@ class Premailer(object):
             ):
                 # already set, don't dare to overwrite
                 continue
-            element.attrib[key] = value
 
     def _css_rules_to_string(self, rules):
         """given a list of css rules returns a css string
