@@ -509,15 +509,6 @@ class Premailer(object):
                     value = value[:-2]
                 attributes[key] = value
 
-        for key, value in attributes.items():
-            if (
-                key in element.attrib and not force or
-                key in self.disable_basic_attributes
-            ):
-                # already set, don't dare to overwrite
-                continue
-            element.attrib[key] = value
-
     def _css_rules_to_string(self, rules):
         """given a list of css rules returns a css string
         """
