@@ -116,7 +116,6 @@ class Premailer(object):
         self.base_url = base_url
         self.preserve_internal_links = preserve_internal_links
         self.preserve_inline_attachments = preserve_inline_attachments
-        self.exclude_pseudoclasses = exclude_pseudoclasses
         # whether to delete the <style> tag once it's been processed
         # this will always preserve the original css
         self.keep_style_tags = keep_style_tags
@@ -129,7 +128,6 @@ class Premailer(object):
         if isinstance(css_text, STR_TYPE):
             css_text = [css_text]
         self.css_text = css_text
-        self.strip_important = strip_important
         self.method = method
         self.base_path = base_path
         if disable_basic_attributes is None:
