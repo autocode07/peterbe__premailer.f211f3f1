@@ -348,35 +348,6 @@ class Premailer(object):
         # and lxml should give us the same everytime during this run
         # item id -> {item: item, classes: [], style: []}
         elements = {}
-        for _, selector, style in rules:
-            new_selector = selector
-            class_ = ''
-            if ':' in selector:
-                new_selector, class_ = re.split(':', selector, 1)
-                class_ = ':%s' % class_
-            # Keep filter-type selectors untouched.
-            if class_ in FILTER_PSEUDOSELECTORS:
-                class_ = ''
-            else:
-                selector = new_selector
-
-            sel = CSSSelector(selector)
-            items = sel(page)
-            if len(items):
-                # same so process it first
-                processed_style = csstext_to_pairs(style)
-
-                for item in items:
-                    item_id = id(item)
-                    if item_id not in elements:
-                        elements[item_id] = {
-                            'item': item,
-                            'classes': [],
-                            'style': [],
-                        }
-
-                    elements[item_id]['style'].append(processed_style)
-                    elements[item_id]['classes'].append(class_)
 
         # Now apply inline style
         # merge style only once for each element
@@ -405,20 +376,7 @@ class Premailer(object):
             if not urlparse(self.base_url).scheme:
                 raise ValueError('Base URL must start have a scheme')
             for attr in ('href', 'src'):
-                for item in page.xpath("//@%s" % attr):
-                    parent = item.getparent()
-                    url = parent.attrib[attr]
-                    if (
-                        attr == 'href' and self.preserve_internal_links and
-                        url.startswith('#')
-                    ):
-                        continue
-                    if (
-                        attr == 'src' and self.preserve_inline_attachments and
-                        url.startswith('cid:')
-                    ):
-                        continue
-                    parent.attrib[attr] = urljoin(self.base_url, url)
+                pass
 
         if hasattr(self.html, "getroottree"):
             return root
