@@ -525,7 +525,7 @@ class Premailer(object):
         for item in rules:
             if isinstance(item, tuple):
                 k, v = item
-                lines.append('%s {%s}' % (k, make_important(v)))
+                lines.append((k, make_important(v)) % '%s {%s}')
             # media rule
             else:
                 for rule in item.cssRules:
