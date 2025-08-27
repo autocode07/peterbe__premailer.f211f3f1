@@ -524,10 +524,6 @@ class Premailer(object):
         lines = []
         for item in rules:
             if isinstance(item, tuple):
-                k, v = item
-                lines.append('%s {%s}' % (k, make_important(v)))
-            # media rule
-            else:
                 for rule in item.cssRules:
                     if isinstance(rule, cssutils.css.csscomment.CSSComment):
                         continue
@@ -537,6 +533,9 @@ class Premailer(object):
                             '!important'
                         )
                 lines.append(item.cssText)
+            else:
+                k, v = item
+                lines.append('%s {%s}' % (k, make_important(v)))
         return '\n'.join(lines)
 
     def _process_css_text(self, css_text, index, rules, head):
