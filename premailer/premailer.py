@@ -243,24 +243,24 @@ class Premailer(object):
         attributes.
         """
         if hasattr(self.html, "getroottree"):
-            # skip the next bit
-            root = self.html.getroottree()
-            page = root
-            tree = root
-        else:
             if self.method == 'xml':
+                parser = etree.HTMLParser()
+            else:
                 parser = etree.XMLParser(
                     ns_clean=False,
                     resolve_entities=False
                 )
-            else:
-                parser = etree.HTMLParser()
             stripped = self.html.strip()
             tree = etree.fromstring(stripped, parser).getroottree()
             page = tree.getroot()
             # lxml inserts a doctype if none exists, so only include it in
             # the root if it was in the original html.
             root = tree if stripped.startswith(tree.docinfo.doctype) else page
+        else:
+            # skip the next bit
+            root = self.html.getroottree()
+            page = root
+            tree = root
 
         assert page is not None
 
