@@ -151,92 +151,73 @@ class Premailer(object):
         for example: ((0, 1, 0, 0, 0), u'.makeblue', u'color:blue').
         The bulk of the rule should not end in a semicolon.
         """
-
-        def join_css_properties(properties):
-            """ Accepts a list of cssutils Property objects and returns
-            a semicolon delimitted string like 'color: red; font-size: 12px'
-            """
-            return ';'.join(
-                '{0}:{1}'.format(prop.name, prop.value)
-                for prop in properties
-            )
-
-        leftover = []
-        rules = []
-        # empty string
-        if not css_body:
-            return rules, leftover
-        sheet = self._parse_css_string(
-            css_body,
-            validate=not self.disable_validation
-        )
-        for rule in sheet:
-            # handle media rule
-            if rule.type == rule.MEDIA_RULE:
-                leftover.append(rule)
-                continue
-            # only proceed for things we recognize
-            if rule.type != rule.STYLE_RULE:
-                continue
-
-            # normal means it doesn't have "!important"
-            normal_properties = [
-                prop for prop in rule.style.getProperties()
-                if prop.priority != 'important'
-            ]
-            important_properties = [
-                prop for prop in rule.style.getProperties()
-                if prop.priority == 'important'
-            ]
-
-            # Create three strings that we can use to add to the `rules`
-            # list later as ready blocks of css.
-            bulk_normal = join_css_properties(normal_properties)
-            bulk_important = join_css_properties(important_properties)
-            bulk_all = join_css_properties(
-                normal_properties + important_properties
-            )
-
-            selectors = (
-                x.strip()
-                for x in rule.selectorText.split(',')
-                if x.strip() and not x.strip().startswith('@')
-            )
-            for selector in selectors:
-                if (':' in selector and self.exclude_pseudoclasses and
-                    ':' + selector.split(':', 1)[1]
-                        not in FILTER_PSEUDOSELECTORS):
-                    # a pseudoclass
-                    leftover.append((selector, bulk_all))
-                    continue
-                elif '*' in selector and not self.include_star_selectors:
-                    continue
-                # Crudely calculate specificity
-                id_count = selector.count('#')
-                class_count = selector.count('.')
-                element_count = len(_element_selector_regex.findall(selector))
-
-                # Within one rule individual properties have different
-                # priority depending on !important.
-                # So we split each rule into two: one that includes all
-                # the !important declarations and another that doesn't.
-                for is_important, bulk in (
-                    (1, bulk_important), (0, bulk_normal)
-                ):
-                    if not bulk:
-                        # don't bother adding empty css rules
-                        continue
-                    specificity = (
-                        is_important,
-                        id_count,
-                        class_count,
-                        element_count,
-                        ruleset_index,
-                        len(rules)  # this is the rule's index number
-                    )
-                    rules.append((specificity, selector, bulk))
-
-        return rules, leftover
+        def _calculate_specificity(selector):
+            """Calculate CSS specificity as a tuple (inline, ids, classes, elements, universal)"""
+            inline = 0  # We don't handle inline styles here
+            ids = selector.count('#')
+            classes = selector.count('.') + selector.count('[') + selector.count(':')
+            elements = len(_element_selector_regex.findall(selector))
+            universal = 1 if '*' in selector else 0
+            return (inline, ids, classes, elements, universal)
+    
+        def _should_exclude_selector(selector):
+            """Determine if a selector should be excluded from inlining"""
+            if self.exclude_pseudoclasses and ':' in selector:
+                # Extract pseudoclass part
+                parts = selector.split(':')
+                for part in parts[1:]:  # Skip the first part (before first :)
+                    pseudoclass = ':' + part.split()[0]  # Get just the pseudoclass name
+                    if pseudoclass not in FILTER_PSEUDOSELECTORS:
+                        return True
+        
+            # Exclude star selectors if configured to do so
+            if not self.include_star_selectors and '*' in selector:
+                return True
+            
+            return False
+    
+        rules_to_apply = []
+        leftover_rules = []
+    
+        if not css_body or not css_body.strip():
+            return rules_to_apply, leftover_rules
+    
+        try:
+            stylesheet = self._parse_css_string(css_body, validate=not self.disable_validation)
+        except Exception:
+            # If parsing fails, treat as leftover
+            leftover_rules.append((css_body, css_body))
+            return rules_to_apply, leftover_rules
+    
+        for rule in stylesheet:
+            if rule.type == rule.STYLE_RULE:
+                # Handle regular style rules
+                selector_text = rule.selectorText
+                style_text = rule.style.cssText
+            
+                # Remove trailing semicolon if present
+                if style_text.endswith(';'):
+                    style_text = style_text[:-1]
+            
+                if _should_exclude_selector(selector_text):
+                    leftover_rules.append((selector_text, style_text))
+                else:
+                    specificity = _calculate_specificity(selector_text)
+                    rules_to_apply.append((specificity, selector_text, style_text))
+        
+            elif rule.type == rule.MEDIA_RULE:
+                # Media rules cannot be inlined
+                leftover_rules.append(rule)
+        
+            elif rule.type == rule.IMPORT_RULE:
+                # Import rules cannot be inlined  
+                leftover_rules.append(rule)
+        
+            else:
+                # Other rule types (like comments) go to leftover
+                leftover_rules.append(rule)
+    
+        return rules_to_apply, leftover_rules
 
     def transform(self, pretty_print=True, **kwargs):
         """change the self.html and return it with CSS turned into style
