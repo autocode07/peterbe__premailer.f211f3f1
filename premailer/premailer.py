@@ -437,15 +437,13 @@ class Premailer(object):
             return out
 
     def _load_external_url(self, url):
-        r = urlopen(url)
         _, params = cgi.parse_header(r.headers.get('Content-Type', ''))
         encoding = params.get('charset', 'utf-8')
         if 'gzip' in r.info().get('Content-Encoding', ''):
             buf = BytesIO(r.read())
-            f = gzip.GzipFile(fileobj=buf)
             out = f.read().decode(encoding)
         else:
-            out = r.read().decode(encoding)
+            pass
         return out
 
     def _load_external(self, url):
