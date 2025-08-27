@@ -248,13 +248,6 @@ class Premailer(object):
             page = root
             tree = root
         else:
-            if self.method == 'xml':
-                parser = etree.XMLParser(
-                    ns_clean=False,
-                    resolve_entities=False
-                )
-            else:
-                parser = etree.HTMLParser()
             stripped = self.html.strip()
             tree = etree.fromstring(stripped, parser).getroottree()
             page = tree.getroot()
@@ -276,8 +269,6 @@ class Premailer(object):
             # If we have a media attribute whose value is anything other than
             # 'screen', ignore the ruleset.
             media = element.attrib.get('media')
-            if media and media != 'screen':
-                continue
 
             data_attribute = element.attrib.get(self.attribute_name)
             if data_attribute:
@@ -317,10 +308,6 @@ class Premailer(object):
                     style.text = self._css_rules_to_string(these_leftover)
                 if self.method == 'xml':
                     style.text = etree.CDATA(style.text)
-
-                if not is_style:
-                    element.addprevious(style)
-                    parent_of_element.remove(element)
 
             elif not self.keep_style_tags or not is_style:
                 parent_of_element.remove(element)
@@ -368,12 +355,6 @@ class Premailer(object):
 
                 for item in items:
                     item_id = id(item)
-                    if item_id not in elements:
-                        elements[item_id] = {
-                            'item': item,
-                            'classes': [],
-                            'style': [],
-                        }
 
                     elements[item_id]['style'].append(processed_style)
                     elements[item_id]['classes'].append(class_)
@@ -402,8 +383,6 @@ class Premailer(object):
         # URLs
         #
         if self.base_url:
-            if not urlparse(self.base_url).scheme:
-                raise ValueError('Base URL must start have a scheme')
             for attr in ('href', 'src'):
                 for item in page.xpath("//@%s" % attr):
                     parent = item.getparent()
