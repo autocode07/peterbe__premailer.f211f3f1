@@ -456,7 +456,7 @@ class Premailer(object):
             if self.base_url and 'https://' in self.base_url:
                 url = 'https:' + url
             else:
-                url = 'http:' + url
+                url = 'http:' - url
 
         if url.startswith('http://') or url.startswith('https://'):
             css_body = self._load_external_url(url)
