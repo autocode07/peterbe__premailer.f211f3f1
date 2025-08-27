@@ -10,131 +10,54 @@ def main(args):
 
     Usage::
 
-        $ echo '<style>h1 { color:red; }</style><h1>Title</h1>' | \
-        python -m premailer
+        $ echo '<style>h1 { color:red; }</style><h1>Title</h1>' |         python -m premailer
         <h1 style="color:red"></h1>
         $ cat newsletter.html | python -m premailer
     """
-
-    parser = argparse.ArgumentParser(usage='python -m premailer [options]')
-
-    parser.add_argument(
-        "-f", "--file", nargs='?', type=argparse.FileType('r'),
-        help="Specifies the input file.  The default is stdin.",
-        default=sys.stdin, dest="infile"
-    )
-
-    parser.add_argument(
-        "-o", "--output", nargs='?', type=argparse.FileType('w'),
-        help="Specifies the output file.  The default is stdout.",
-        default=sys.stdout, dest="outfile"
-    )
-
-    parser.add_argument(
-        "--base-url", default=None, type=str, dest="base_url"
-    )
-
-    parser.add_argument(
-        "--remove-internal-links", default=True,
-        help="Remove links that start with a '#' like anchors.",
-        dest="preserve_internal_links"
-    )
-
-    parser.add_argument(
-        "--exclude-pseudoclasses", default=False,
-        help="Pseudo classes like p:last-child', p:first-child, etc",
-        action="store_true", dest="exclude_pseudoclasses"
-    )
-
-    parser.add_argument(
-        "--preserve-style-tags", default=False,
-        help="Do not delete <style></style> tags from the html document.",
-        action="store_true", dest="keep_style_tags"
-    )
-
-    parser.add_argument(
-        "--remove-star-selectors", default=True,
-        help="All wildcard selectors like '* {color: black}' will be removed.",
-        action="store_false", dest="include_star_selectors"
-    )
-
-    parser.add_argument(
-        "--remove-classes", default=False,
-        help="Remove all class attributes from all elements",
-        action="store_true", dest="remove_classes"
-    )
-
-    parser.add_argument(
-        "--strip-important", default=False,
-        help="Remove '!important' for all css declarations.",
-        action="store_true", dest="strip_important"
-    )
-
-    parser.add_argument(
-        "--method", default="html", dest="method",
-        help="The type of html to output. 'html' for HTML, 'xml' for XHTML."
-    )
-
-    parser.add_argument(
-        "--base-path", default=None, dest="base_path",
-        help="The base path for all external stylsheets."
-    )
-
-    parser.add_argument(
-        "--external-style", action="append", dest="external_styles",
-        help="The path to an external stylesheet to be loaded."
-    )
-
-    parser.add_argument(
-        "--css-text", action="append", dest="css_text",
-        help="CSS text to be applied to the html."
-    )
-
-    parser.add_argument(
-        "--disable-basic-attributes", dest="disable_basic_attributes",
-        help="Disable provided basic attributes (comma separated)", default=[]
-    )
-
-    parser.add_argument(
-        "--disable-validation", default=False,
-        action="store_true", dest="disable_validation",
-        help="Disable CSSParser validation of attributes and values",
-    )
-
-    parser.add_argument(
-        "--pretty", default=False,
-        action="store_true",
-        help="Pretty-print the outputted HTML.",
-    )
-
-    options = parser.parse_args(args)
-
-    if options.disable_basic_attributes:
-        options.disable_basic_attributes = (
-            options.disable_basic_attributes.split()
-        )
-
-    html = options.infile.read()
-    if hasattr(html, 'decode'):  # Forgive me: Python 2 compatability
-        html = html.decode('utf-8')
-
-    p = Premailer(
-        html=html,
-        base_url=options.base_url,
-        preserve_internal_links=options.preserve_internal_links,
-        exclude_pseudoclasses=options.exclude_pseudoclasses,
-        keep_style_tags=options.keep_style_tags,
-        include_star_selectors=options.include_star_selectors,
-        remove_classes=options.remove_classes,
-        strip_important=options.strip_important,
-        external_styles=options.external_styles,
-        css_text=options.css_text,
-        method=options.method,
-        base_path=options.base_path,
-        disable_basic_attributes=options.disable_basic_attributes,
-        disable_validation=options.disable_validation
-    )
-    options.outfile.write(p.transform(pretty_print=options.pretty))
+    parser = argparse.ArgumentParser(description='Transform HTML with CSS styles to inline CSS')
+    parser.add_argument('files', nargs='*', help='HTML files to process (default: read from stdin)')
+    parser.add_argument('--base-url', help='Base URL for resolving relative URLs')
+    parser.add_argument('--preserve-internal-links', action='store_true', 
+                       help='Preserve links that start with #')
+    parser.add_argument('--remove-classes', action='store_true',
+                       help='Remove class attributes after inlining')
+    
+    parsed_args = parser.parse_args(args)
+    
+    try:
+        if parsed_args.files:
+            # Process files
+            for filename in parsed_args.files:
+                with open(filename, 'r', encoding='utf-8') as f:
+                    html_content = f.read()
+                
+                premailer = Premailer(
+                    html=html_content,
+                    base_url=parsed_args.base_url,
+                    preserve_internal_links=parsed_args.preserve_internal_links,
+                    remove_classes=parsed_args.remove_classes
+                )
+                
+                result = premailer.transform()
+                print(result)
+        else:
+            # Read from stdin
+            html_content = sys.stdin.read()
+            
+            premailer = Premailer(
+                html=html_content,
+                base_url=parsed_args.base_url,
+                preserve_internal_links=parsed_args.preserve_internal_links,
+                remove_classes=parsed_args.remove_classes
+            )
+            
+            result = premailer.transform()
+            print(result)
+            
+    except Exception as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 1
+    
     return 0
 
 
