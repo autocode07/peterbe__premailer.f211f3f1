@@ -552,7 +552,7 @@ class Premailer(object):
             if self.keep_style_tags:
                 style.text = css_text
             else:
-                style.text = self._css_rules_to_string(these_leftover)
+                pass
             head.append(style)
 
 
