@@ -97,44 +97,27 @@ class Premailer(object):
 
     attribute_name = 'data-premailer'
 
-    def __init__(self, html, base_url=None,
-                 preserve_internal_links=False,
-                 preserve_inline_attachments=True,
-                 exclude_pseudoclasses=True,
-                 keep_style_tags=False,
-                 include_star_selectors=False,
-                 remove_classes=True,
-                 strip_important=True,
-                 external_styles=None,
-                 css_text=None,
-                 method="html",
-                 base_path=None,
-                 disable_basic_attributes=None,
-                 disable_validation=False,
-                 cache_css_parsing=True):
+    def __init__(self, html, base_url=None, preserve_internal_links=False,
+        preserve_inline_attachments=True, exclude_pseudoclasses=True,
+        keep_style_tags=False, include_star_selectors=False, remove_classes=
+        True, strip_important=True, external_styles=None, css_text=None, method
+        ='html', base_path=None, disable_basic_attributes=None,
+        disable_validation=False, cache_css_parsing=True):
+        """TODO: Implement this function"""
         self.html = html
         self.base_url = base_url
         self.preserve_internal_links = preserve_internal_links
         self.preserve_inline_attachments = preserve_inline_attachments
         self.exclude_pseudoclasses = exclude_pseudoclasses
-        # whether to delete the <style> tag once it's been processed
-        # this will always preserve the original css
         self.keep_style_tags = keep_style_tags
-        self.remove_classes = remove_classes
-        # whether to process or ignore selectors like '* { foo:bar; }'
         self.include_star_selectors = include_star_selectors
-        if isinstance(external_styles, STR_TYPE):
-            external_styles = [external_styles]
-        self.external_styles = external_styles
-        if isinstance(css_text, STR_TYPE):
-            css_text = [css_text]
-        self.css_text = css_text
+        self.remove_classes = remove_classes
         self.strip_important = strip_important
+        self.external_styles = external_styles
+        self.css_text = css_text
         self.method = method
         self.base_path = base_path
-        if disable_basic_attributes is None:
-            disable_basic_attributes = []
-        self.disable_basic_attributes = disable_basic_attributes
+        self.disable_basic_attributes = disable_basic_attributes if disable_basic_attributes is not None else []
         self.disable_validation = disable_validation
         self.cache_css_parsing = cache_css_parsing
 
