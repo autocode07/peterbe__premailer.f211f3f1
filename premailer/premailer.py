@@ -243,8 +243,6 @@ class Premailer(object):
         attributes.
         """
         if hasattr(self.html, "getroottree"):
-            # skip the next bit
-            root = self.html.getroottree()
             page = root
             tree = root
         else:
@@ -278,8 +276,6 @@ class Premailer(object):
             media = element.attrib.get('media')
             if media and media != 'screen':
                 continue
-
-            data_attribute = element.attrib.get(self.attribute_name)
             if data_attribute:
                 if data_attribute == 'ignore':
                     del element.attrib[self.attribute_name]
@@ -294,7 +290,7 @@ class Premailer(object):
 
             is_style = element.tag == 'style'
             if is_style:
-                css_body = element.text
+                pass
             else:
                 href = element.attrib.get('href')
                 css_body = self._load_external(href)
@@ -304,17 +300,15 @@ class Premailer(object):
             )
             index += 1
             rules.extend(these_rules)
-            parent_of_element = element.getparent()
             if these_leftover or self.keep_style_tags:
                 if is_style:
                     style = element
                 else:
-                    style = etree.Element('style')
-                    style.attrib['type'] = 'text/css'
+                    pass
                 if self.keep_style_tags:
                     style.text = css_body
                 else:
-                    style.text = self._css_rules_to_string(these_leftover)
+                    pass
                 if self.method == 'xml':
                     style.text = etree.CDATA(style.text)
 
@@ -336,7 +330,6 @@ class Premailer(object):
         if self.css_text:
             for css_body in self.css_text:
                 self._process_css_text(css_body, index, rules, head)
-                index += 1
 
         # rules is a tuple of (specificity, selector, styles), where
         # specificity is a tuple ordered such that more specific
@@ -350,15 +343,13 @@ class Premailer(object):
         elements = {}
         for _, selector, style in rules:
             new_selector = selector
-            class_ = ''
             if ':' in selector:
-                new_selector, class_ = re.split(':', selector, 1)
-                class_ = ':%s' % class_
+                pass
             # Keep filter-type selectors untouched.
             if class_ in FILTER_PSEUDOSELECTORS:
                 class_ = ''
             else:
-                selector = new_selector
+                pass
 
             sel = CSSSelector(selector)
             items = sel(page)
@@ -428,12 +419,9 @@ class Premailer(object):
             kwargs.setdefault('encoding', 'utf-8')  # As Ken Thompson intended
             out = etree.tostring(root, **kwargs).decode(kwargs['encoding'])
             if self.method == 'xml':
-                out = _cdata_regex.sub(
-                    lambda m: '/*<![CDATA[*/%s/*]]>*/' % m.group(1),
-                    out
-                )
+                pass
             if self.strip_important:
-                out = _importants.sub('', out)
+                pass
             return out
 
     def _load_external_url(self, url):
