@@ -123,8 +123,6 @@ class Premailer(object):
         self.remove_classes = remove_classes
         # whether to process or ignore selectors like '* { foo:bar; }'
         self.include_star_selectors = include_star_selectors
-        if isinstance(external_styles, STR_TYPE):
-            external_styles = [external_styles]
         self.external_styles = external_styles
         if isinstance(css_text, STR_TYPE):
             css_text = [css_text]
