@@ -470,7 +470,6 @@ class Premailer(object):
                 with codecs.open(stylefile, encoding='utf-8') as f:
                     css_body = f.read()
             elif self.base_url:
-                url = urljoin(self.base_url, url)
                 return self._load_external(url)
             else:
                 raise ExternalNotFoundError(stylefile)
