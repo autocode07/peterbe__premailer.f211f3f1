@@ -36,47 +36,24 @@ def merge_styles(inline_style, new_styles, classes):
         Returns:
             str: the final style
     """
-    # building classes
-    styles = {'': {}}
-    for pc in set(classes):
-        styles[pc] = {}
-
-    for i, style in enumerate(new_styles):
-        for k, v in style:
-            styles[classes[i]][k] = v
-
-    # keep always the old inline style
-    if inline_style:
-        # inline should be a declaration list as I understand
-        # ie property-name:property-value;...
-        for k, v in csstext_to_pairs(inline_style):
-            styles[''][k] = v
-
-    normal_styles = []
-    pseudo_styles = []
-    for pseudoclass, kv in styles.items():
-        if not kv:
-            continue
-        if pseudoclass:
-            pseudo_styles.append(
-                '%s{%s}' % (
-                    pseudoclass,
-                    '; '.join('%s:%s' % (k, v) for k, v in sorted(kv.items()))
-                )
-            )
-        else:
-            normal_styles.append('; '.join(
-                '%s:%s' % (k, v) for k, v in sorted(kv.items())
-            ))
-
-    if pseudo_styles:
-        # if we do or code thing correct this should not happen
-        # inline style definition: declarations without braces
-        all_styles = (
-            (['{%s}' % ''.join(normal_styles)] + pseudo_styles)
-            if normal_styles else pseudo_styles
-        )
-    else:
-        all_styles = normal_styles
-
-    return ' '.join(all_styles).strip()
+    # Dictionary to accumulate all styles
+    final_styles = {}
+    
+    # Process new styles in order (later ones override earlier ones)
+    for style_list in new_styles:
+        if style_list:  # Check if not empty
+            for key, value in style_list:
+                final_styles[key] = value
+    
+    # Apply inline style last (highest priority)
+    if inline_style and inline_style.strip():
+        inline_pairs = csstext_to_pairs(inline_style)
+        for key, value in inline_pairs:
+            final_styles[key] = value
+    
+    # Convert back to CSS string format
+    if not final_styles:
+        return ""
+    
+    style_parts = [f"{key}: {value}" for key, value in final_styles.items()]
+    return "; ".join(style_parts)
