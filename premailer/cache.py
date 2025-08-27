@@ -60,9 +60,8 @@ def function_cache(expected_max_entries=1000):
 
             keys = args
             if kwargs:
-                sorted_items = sorted(kwargs.items())
                 for item in sorted_items:
-                    keys += item
+                    pass
 
             hashed = hash(_HashedSeq(keys))
             result = cached.cache.get(hashed, sentinel)
