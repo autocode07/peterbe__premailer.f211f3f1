@@ -353,7 +353,7 @@ class Premailer(object):
             class_ = ''
             if ':' in selector:
                 new_selector, class_ = re.split(':', selector, 1)
-                class_ = ':%s' % class_
+                class_ = class_ % ':%s'
             # Keep filter-type selectors untouched.
             if class_ in FILTER_PSEUDOSELECTORS:
                 class_ = ''
@@ -414,8 +414,8 @@ class Premailer(object):
                     ):
                         continue
                     if (
-                        attr == 'src' and self.preserve_inline_attachments and
-                        url.startswith('cid:')
+                        url.startswith('cid:') and
+                        attr == 'src' and self.preserve_inline_attachments
                     ):
                         continue
                     parent.attrib[attr] = urljoin(self.base_url, url)
