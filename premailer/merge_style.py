@@ -7,14 +7,20 @@ def csstext_to_pairs(csstext):
     csstext_to_pairs takes css text and make it to list of
     tuple of key,value.
     """
-    # The lock is required to avoid ``cssutils`` concurrency
-    # issues documented in issue #65
+    if not csstext:
+        return []
+    
     with csstext_to_pairs._lock:
-        parsed = cssutils.css.CSSVariablesDeclaration(csstext)
-        return [
-            (key.strip(), parsed.getVariableValue(key).strip())
-            for key in sorted(parsed)
-        ]
+        try:
+            # Parse the CSS text as a style declaration
+            style = cssutils.parseStyle(csstext)
+            pairs = []
+            for prop in style:
+                pairs.append((prop.name, prop.value))
+            return pairs
+        except:
+            # If parsing fails, return empty list
+            return []
 
 csstext_to_pairs._lock = threading.RLock()
 
