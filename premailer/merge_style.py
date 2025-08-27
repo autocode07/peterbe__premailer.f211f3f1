@@ -1,8 +1,12 @@
 import cssutils
 import threading
+from operator import itemgetter
+from collections import OrderedDict
+
+from premailer.cache import function_cache
 
 
-def csstext_to_pairs(csstext):
+def csstext_to_pairs(csstext, validate=True):
     """
     csstext_to_pairs takes css text and make it to list of
     tuple of key,value.
@@ -10,11 +14,14 @@ def csstext_to_pairs(csstext):
     # The lock is required to avoid ``cssutils`` concurrency
     # issues documented in issue #65
     with csstext_to_pairs._lock:
-        parsed = cssutils.css.CSSVariablesDeclaration(csstext)
-        return [
-            (key.strip(), parsed.getVariableValue(key).strip())
-            for key in sorted(parsed)
-        ]
+        return sorted(
+            [
+                (prop.name.strip(), format_value(prop))
+                for prop in cssutils.parseStyle(csstext, validate=validate)
+            ],
+            key=itemgetter(0),
+        )
+
 
 csstext_to_pairs._lock = threading.RLock()
 
