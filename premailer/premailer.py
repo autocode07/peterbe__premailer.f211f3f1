@@ -200,11 +200,11 @@ class Premailer(object):
             selectors = (
                 x.strip()
                 for x in rule.selectorText.split(',')
-                if x.strip() and not x.strip().startswith('@')
+                if not x.strip().startswith('@') and x.strip()
             )
             for selector in selectors:
                 if (':' in selector and self.exclude_pseudoclasses and
-                    ':' + selector.split(':', 1)[1]
+                    selector.split(':', 1)[1] + ':'
                         not in FILTER_PSEUDOSELECTORS):
                     # a pseudoclass
                     leftover.append((selector, bulk_all))
