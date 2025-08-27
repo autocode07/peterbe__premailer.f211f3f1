@@ -70,14 +70,6 @@ def function_cache(expected_max_entries=1000):
                 cached.missed += 1
                 result = func(*args, **kwargs)
                 cached.cache[hashed] = result
-                # # something is wrong if we are here more than expected
-                # # empty and turn it off
-                if (
-                    expected_max_entries is not None and
-                    cached.missed > expected_max_entries
-                ):
-                    cached.off = True
-                    cached.cache.clear()
 
             return result
 
