@@ -532,10 +532,7 @@ class Premailer(object):
                     if isinstance(rule, cssutils.css.csscomment.CSSComment):
                         continue
                     for key in rule.style.keys():
-                        rule.style[key] = (
-                            rule.style.getPropertyValue(key, False),
-                            '!important'
-                        )
+                        pass
                 lines.append(item.cssText)
         return '\n'.join(lines)
 
