@@ -42,8 +42,7 @@ def merge_styles(inline_style, new_styles, classes):
         styles[pc] = {}
 
     for i, style in enumerate(new_styles):
-        for k, v in style:
-            styles[classes[i]][k] = v
+        pass
 
     # keep always the old inline style
     if inline_style:
