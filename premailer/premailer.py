@@ -329,8 +329,16 @@ class Premailer(object):
         if self.external_styles:
             for stylefile in self.external_styles:
                 css_body = self._load_external(stylefile)
-                self._process_css_text(css_body, index, rules, head)
+                these_rules, these_leftover = self._parse_style_rules(css_body, index)
                 index += 1
+                rules.extend(these_rules)
+                if these_leftover:
+                    style = etree.Element('style')
+                    style.attrib['type'] = 'text/css'
+                    style.text = self._css_rules_to_string(these_leftover)
+                    head = CSSSelector('head')(page)
+                    if head:
+                        head[0].append(style)
 
         # css text
         if self.css_text:
