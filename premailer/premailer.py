@@ -242,25 +242,16 @@ class Premailer(object):
         """change the self.html and return it with CSS turned into style
         attributes.
         """
-        if hasattr(self.html, "getroottree"):
-            # skip the next bit
-            root = self.html.getroottree()
-            page = root
-            tree = root
+        if self.method == 'xml':
+            parser = etree.XMLParser(ns_clean=False, resolve_entities=False)
         else:
-            if self.method == 'xml':
-                parser = etree.XMLParser(
-                    ns_clean=False,
-                    resolve_entities=False
-                )
-            else:
-                parser = etree.HTMLParser()
-            stripped = self.html.strip()
-            tree = etree.fromstring(stripped, parser).getroottree()
-            page = tree.getroot()
-            # lxml inserts a doctype if none exists, so only include it in
-            # the root if it was in the original html.
-            root = tree if stripped.startswith(tree.docinfo.doctype) else page
+            parser = etree.HTMLParser()
+        stripped = self.html.strip()
+        tree = etree.fromstring(stripped, parser).getroottree()
+        page = tree.getroot()
+        # lxml inserts a doctype if none exists, so only include it in
+        # the root if it was in the original html.
+        root = tree if stripped.startswith(tree.docinfo.doctype) else page
 
         assert page is not None
 
@@ -420,21 +411,15 @@ class Premailer(object):
                         continue
                     parent.attrib[attr] = urljoin(self.base_url, url)
 
-        if hasattr(self.html, "getroottree"):
-            return root
-        else:
-            kwargs.setdefault('method', self.method)
-            kwargs.setdefault('pretty_print', pretty_print)
-            kwargs.setdefault('encoding', 'utf-8')  # As Ken Thompson intended
-            out = etree.tostring(root, **kwargs).decode(kwargs['encoding'])
-            if self.method == 'xml':
-                out = _cdata_regex.sub(
-                    lambda m: '/*<![CDATA[*/%s/*]]>*/' % m.group(1),
-                    out
-                )
-            if self.strip_important:
-                out = _importants.sub('', out)
-            return out
+        kwargs.setdefault('method', self.method)
+        kwargs.setdefault('pretty_print', pretty_print)
+        kwargs.setdefault('encoding', 'utf-8')  # As Ken Thompson intended
+        out = etree.tostring(root, **kwargs).decode(kwargs['encoding'])
+        if self.method == 'xml':
+            out = _cdata_regex.sub(lambda m: '/*<![CDATA[*/%s/*]]>*/' % m.group(1), out)
+        if self.strip_important:
+            out = _importants.sub('', out)
+        return out
 
     def _load_external_url(self, url):
         r = urlopen(url)
