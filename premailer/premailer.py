@@ -106,7 +106,6 @@ class Premailer(object):
                  remove_classes=True,
                  strip_important=True,
                  external_styles=None,
-                 css_text=None,
                  method="html",
                  base_path=None,
                  disable_basic_attributes=None,
@@ -126,9 +125,6 @@ class Premailer(object):
         if isinstance(external_styles, STR_TYPE):
             external_styles = [external_styles]
         self.external_styles = external_styles
-        if isinstance(css_text, STR_TYPE):
-            css_text = [css_text]
-        self.css_text = css_text
         self.strip_important = strip_important
         self.method = method
         self.base_path = base_path
@@ -264,7 +260,6 @@ class Premailer(object):
 
         assert page is not None
 
-        head = get_or_create_head(tree)
         #
         # style selectors
         #
@@ -325,18 +320,22 @@ class Premailer(object):
             elif not self.keep_style_tags or not is_style:
                 parent_of_element.remove(element)
 
-        # external style files
         if self.external_styles:
             for stylefile in self.external_styles:
                 css_body = self._load_external(stylefile)
-                self._process_css_text(css_body, index, rules, head)
+                these_rules, these_leftover = self._parse_style_rules(css_body, index)
                 index += 1
-
-        # css text
-        if self.css_text:
-            for css_body in self.css_text:
-                self._process_css_text(css_body, index, rules, head)
-                index += 1
+                rules.extend(these_rules)
+                if these_leftover or self.keep_style_tags:
+                    style = etree.Element('style')
+                    style.attrib['type'] = 'text/css'
+                    if self.keep_style_tags:
+                        style.text = css_body
+                    else:
+                        style.text = self._css_rules_to_string(these_leftover)
+                    head = CSSSelector('head')(page)
+                    if head:
+                        head[0].append(style)
 
         # rules is a tuple of (specificity, selector, styles), where
         # specificity is a tuple ordered such that more specific
@@ -538,22 +537,6 @@ class Premailer(object):
                         )
                 lines.append(item.cssText)
         return '\n'.join(lines)
-
-    def _process_css_text(self, css_text, index, rules, head):
-        """processes the given css_text by adding rules that can be
-        in-lined to the given rules list and adding any that cannot
-        be in-lined to the given `<head>` element.
-        """
-        these_rules, these_leftover = self._parse_style_rules(css_text, index)
-        rules.extend(these_rules)
-        if these_leftover or self.keep_style_tags:
-            style = etree.Element('style')
-            style.attrib['type'] = 'text/css'
-            if self.keep_style_tags:
-                style.text = css_text
-            else:
-                style.text = self._css_rules_to_string(these_leftover)
-            head.append(style)
 
 
 def transform(html, base_url=None):
