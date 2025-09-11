@@ -111,7 +111,11 @@ class Premailer(object):
                  base_path=None,
                  disable_basic_attributes=None,
                  disable_validation=False,
-                 cache_css_parsing=True):
+                 cache_css_parsing=True,
+                 allow_network=True,
+                 allow_insecure_ssl=False,
+                 allow_loading_external_files=False,
+    ):
         self.html = html
         self.base_url = base_url
         self.preserve_internal_links = preserve_internal_links
@@ -137,6 +141,9 @@ class Premailer(object):
         self.disable_basic_attributes = disable_basic_attributes
         self.disable_validation = disable_validation
         self.cache_css_parsing = cache_css_parsing
+        self.allow_network = allow_network
+        self.allow_insecure_ssl = allow_insecure_ssl
+        self.allow_loading_external_files = allow_loading_external_files
 
     def _parse_css_string(self, css_body, validate=True):
         if self.cache_css_parsing:
