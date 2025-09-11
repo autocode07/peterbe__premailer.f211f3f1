@@ -83,7 +83,39 @@ def _cache_parse_css_string(css_body, validate=True):
             cssutils.css.cssstylesheet.CSSStyleSheet
 
     """
-    return cssutils.parseString(css_body, validate=validate)
+    import cssutils
+    
+    # Initialize cache as a function attribute if it doesn't exist
+    if not hasattr(_cache_parse_css_string, '_cache'):
+        _cache_parse_css_string._cache = {}
+    
+    cache = _cache_parse_css_string._cache
+    cache_key = (css_body, validate)
+    
+    # Check if result is already cached
+    if cache_key in cache:
+        return cache[cache_key]
+    
+    # Clear cache if it gets too large (prevent memory leak)
+    if len(cache) >= 1000:
+        cache.clear()
+    
+    # Parse the CSS string with cssutils
+    if validate:
+        stylesheet = cssutils.parseString(css_body)
+    else:
+        # Disable validation by temporarily setting cssutils validation
+        old_validate = cssutils.log.enabled
+        cssutils.log.enabled = False
+        try:
+            stylesheet = cssutils.parseString(css_body)
+        finally:
+            cssutils.log.enabled = old_validate
+    
+    # Cache the result
+    cache[cache_key] = stylesheet
+    
+    return stylesheet
 
 _element_selector_regex = re.compile(r'(^|\s)\w')
 _cdata_regex = re.compile(r'\<\!\[CDATA\[(.*?)\]\]\>', re.DOTALL)
