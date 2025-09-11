@@ -437,16 +437,19 @@ class Premailer(object):
             return out
 
     def _load_external_url(self, url):
-        r = urlopen(url)
-        _, params = cgi.parse_header(r.headers.get('Content-Type', ''))
-        encoding = params.get('charset', 'utf-8')
-        if 'gzip' in r.info().get('Content-Encoding', ''):
-            buf = BytesIO(r.read())
-            f = gzip.GzipFile(fileobj=buf)
-            out = f.read().decode(encoding)
-        else:
-            out = r.read().decode(encoding)
-        return out
+        """TODO: Implement this function"""
+        response = urlopen(url)
+        content = response.read()
+    
+        # Handle gzip compression
+        if response.info().get('Content-Encoding') == 'gzip':
+            content = gzip.decompress(content)
+    
+        # Decode to string
+        if isinstance(content, bytes):
+            content = content.decode('utf-8')
+    
+        return content
 
     def _load_external(self, url):
         """loads an external stylesheet from a remote url or local path
