@@ -522,21 +522,6 @@ class Premailer(object):
         """given a list of css rules returns a css string
         """
         lines = []
-        for item in rules:
-            if isinstance(item, tuple):
-                k, v = item
-                lines.append('%s {%s}' % (k, make_important(v)))
-            # media rule
-            else:
-                for rule in item.cssRules:
-                    if isinstance(rule, cssutils.css.csscomment.CSSComment):
-                        continue
-                    for key in rule.style.keys():
-                        rule.style[key] = (
-                            rule.style.getPropertyValue(key, False),
-                            '!important'
-                        )
-                lines.append(item.cssText)
         return '\n'.join(lines)
 
     def _process_css_text(self, css_text, index, rules, head):
