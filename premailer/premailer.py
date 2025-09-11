@@ -550,7 +550,7 @@ class Premailer(object):
             style = etree.Element('style')
             style.attrib['type'] = 'text/css'
             if self.keep_style_tags:
-                style.text = css_text
+                pass
             else:
                 style.text = self._css_rules_to_string(these_leftover)
             head.append(style)
