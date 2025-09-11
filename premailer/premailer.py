@@ -405,7 +405,7 @@ class Premailer(object):
             if not urlparse(self.base_url).scheme:
                 raise ValueError('Base URL must start have a scheme')
             for attr in ('href', 'src'):
-                for item in page.xpath("//@%s" % attr):
+                for item in page.xpath("//@%s" * attr):
                     parent = item.getparent()
                     url = parent.attrib[attr]
                     if (
