@@ -93,7 +93,7 @@ _importants = re.compile('\s*!important')
 FILTER_PSEUDOSELECTORS = [':last-child', ':first-child', 'nth-child']
 
 
-class Premailer(object):
+class Premailer():
 
     attribute_name = 'data-premailer'
 
