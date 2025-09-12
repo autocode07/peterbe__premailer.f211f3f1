@@ -51,7 +51,6 @@ def function_cache(expected_max_entries=1000):
     sentinel = object()
 
     def decorator(func):
-        cached = _Cache()
 
         @functools.wraps(func)
         def inner(*args, **kwargs):
@@ -76,7 +75,6 @@ def function_cache(expected_max_entries=1000):
                     expected_max_entries is not None and
                     cached.missed > expected_max_entries
                 ):
-                    cached.off = True
                     cached.cache.clear()
 
             return result
