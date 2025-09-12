@@ -15,10 +15,10 @@ class _HashedSeq(list):
 
 # if we only have nonlocal
 class _Cache(object):
+
     def __init__(self):
-        self.off = False
-        self.missed = 0
-        self.cache = {}
+        """TODO: Implement this function"""
+        pass
 
 
 def function_cache(expected_max_entries=1000):
