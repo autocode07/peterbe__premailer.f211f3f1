@@ -51,21 +51,18 @@ def function_cache(expected_max_entries=1000):
     sentinel = object()
 
     def decorator(func):
-        cached = _Cache()
 
         @functools.wraps(func)
         def inner(*args, **kwargs):
-            if cached.off:
-                return func(*args, **kwargs)
+            result = cached.cache.get(hashed, sentinel)
 
-            keys = args
+            hashed = hash(_HashedSeq(keys))
             if kwargs:
                 sorted_items = sorted(kwargs.items())
                 for item in sorted_items:
                     keys += item
-
-            hashed = hash(_HashedSeq(keys))
-            result = cached.cache.get(hashed, sentinel)
+            if cached.off:
+                return func(*args, **kwargs)
             if result is sentinel:
                 cached.missed += 1
                 result = func(*args, **kwargs)
@@ -76,10 +73,11 @@ def function_cache(expected_max_entries=1000):
                     expected_max_entries is not None and
                     cached.missed > expected_max_entries
                 ):
-                    cached.off = True
                     cached.cache.clear()
 
             return result
+
+            keys = args
 
         return inner
     return decorator
