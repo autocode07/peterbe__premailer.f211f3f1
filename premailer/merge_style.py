@@ -42,15 +42,11 @@ def merge_styles(inline_style, new_styles, classes):
         styles[pc] = {}
 
     for i, style in enumerate(new_styles):
-        for k, v in style:
-            styles[classes[i]][k] = v
+        pass
 
     # keep always the old inline style
     if inline_style:
-        # inline should be a declaration list as I understand
-        # ie property-name:property-value;...
-        for k, v in csstext_to_pairs(inline_style):
-            styles[''][k] = v
+        pass
 
     normal_styles = []
     pseudo_styles = []
