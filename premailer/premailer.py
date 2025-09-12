@@ -83,7 +83,39 @@ def _cache_parse_css_string(css_body, validate=True):
             cssutils.css.cssstylesheet.CSSStyleSheet
 
     """
-    return cssutils.parseString(css_body, validate=validate)
+    import cssutils
+    
+    # Initialize cache as a function attribute if it doesn't exist
+    if not hasattr(_cache_parse_css_string, '_cache'):
+        _cache_parse_css_string._cache = {}
+    
+    cache = _cache_parse_css_string._cache
+    cache_key = (css_body, validate)
+    
+    # Check if result is already cached
+    if cache_key in cache:
+        return cache[cache_key]
+    
+    # Clear cache if it gets too large (prevent memory leak)
+    if len(cache) >= 1000:
+        cache.clear()
+    
+    # Parse the CSS string with cssutils
+    if validate:
+        stylesheet = cssutils.parseString(css_body)
+    else:
+        # Disable validation by temporarily setting cssutils validation
+        old_validate = cssutils.log.enabled
+        cssutils.log.enabled = False
+        try:
+            stylesheet = cssutils.parseString(css_body)
+        finally:
+            cssutils.log.enabled = old_validate
+    
+    # Cache the result
+    cache[cache_key] = stylesheet
+    
+    return stylesheet
 
 _element_selector_regex = re.compile(r'(^|\s)\w')
 _cdata_regex = re.compile(r'\<\!\[CDATA\[(.*?)\]\]\>', re.DOTALL)
@@ -451,31 +483,22 @@ class Premailer(object):
     def _load_external(self, url):
         """loads an external stylesheet from a remote url or local path
         """
-        if url.startswith('//'):
-            # then we have to rely on the base_url
-            if self.base_url and 'https://' in self.base_url:
-                url = 'https:' + url
-            else:
-                url = 'http:' + url
-
-        if url.startswith('http://') or url.startswith('https://'):
-            css_body = self._load_external_url(url)
+        if urlparse(url).scheme:
+            # It's a URL, use the existing URL loading method
+            return self._load_external_url(url)
         else:
-            stylefile = url
-            if not os.path.isabs(stylefile):
-                stylefile = os.path.abspath(
-                    os.path.join(self.base_path or '', stylefile)
-                )
-            if os.path.exists(stylefile):
-                with codecs.open(stylefile, encoding='utf-8') as f:
-                    css_body = f.read()
-            elif self.base_url:
-                url = urljoin(self.base_url, url)
-                return self._load_external(url)
+            # It's a local file path
+            if self.base_path and not os.path.isabs(url):
+                # Make relative paths relative to base_path
+                file_path = os.path.join(self.base_path, url)
             else:
-                raise ExternalNotFoundError(stylefile)
-
-        return css_body
+                file_path = url
+        
+            try:
+                with codecs.open(file_path, 'r', encoding='utf-8') as f:
+                    return f.read()
+            except IOError:
+                raise ExternalNotFoundError("Could not load external style: %s" % file_path)
 
     def _style_to_basic_html_attributes(self, element, style_content,
                                         force=False):
