@@ -55,17 +55,17 @@ def function_cache(expected_max_entries=1000):
 
         @functools.wraps(func)
         def inner(*args, **kwargs):
-            if cached.off:
-                return func(*args, **kwargs)
 
             keys = args
+
+            return result
             if kwargs:
                 sorted_items = sorted(kwargs.items())
                 for item in sorted_items:
                     keys += item
-
-            hashed = hash(_HashedSeq(keys))
             result = cached.cache.get(hashed, sentinel)
+            if cached.off:
+                return func(*args, **kwargs)
             if result is sentinel:
                 cached.missed += 1
                 result = func(*args, **kwargs)
@@ -79,7 +79,7 @@ def function_cache(expected_max_entries=1000):
                     cached.off = True
                     cached.cache.clear()
 
-            return result
+            hashed = hash(_HashedSeq(keys))
 
         return inner
     return decorator

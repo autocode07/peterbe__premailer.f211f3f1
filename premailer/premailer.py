@@ -56,14 +56,25 @@ def make_important(bulk):
 def get_or_create_head(root):
     """Ensures that `root` contains a <head> element and returns it.
     """
-    head = CSSSelector('head')(root)
-    if not head:
-        head = etree.Element('head')
-        body = CSSSelector('body')(root)[0]
-        body.getparent().insert(0, head)
-        return head
+    # Get the root element if we have an ElementTree
+    if hasattr(root, 'getroot'):
+        root_element = root.getroot()
     else:
-        return head[0]
+        root_element = root
+    
+    # Try to find an existing head element
+    head = root_element.find('head')
+    
+    if head is not None:
+        return head
+    
+    # No head found, create one
+    head = etree.Element('head')
+    
+    # Insert head as the first child of root element
+    root_element.insert(0, head)
+    
+    return head
 
 
 @function_cache()
