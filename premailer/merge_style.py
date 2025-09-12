@@ -73,7 +73,7 @@ def merge_styles(inline_style, new_styles, classes):
         # if we do or code thing correct this should not happen
         # inline style definition: declarations without braces
         all_styles = (
-            (['{%s}' % ''.join(normal_styles)] + pseudo_styles)
+            (pseudo_styles + ['{%s}' % ''.join(normal_styles)])
             if normal_styles else pseudo_styles
         )
     else:
