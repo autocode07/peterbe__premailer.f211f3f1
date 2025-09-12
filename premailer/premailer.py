@@ -151,91 +151,104 @@ class Premailer(object):
         for example: ((0, 1, 0, 0, 0), u'.makeblue', u'color:blue').
         The bulk of the rule should not end in a semicolon.
         """
-
-        def join_css_properties(properties):
-            """ Accepts a list of cssutils Property objects and returns
-            a semicolon delimitted string like 'color: red; font-size: 12px'
-            """
-            return ';'.join(
-                '{0}:{1}'.format(prop.name, prop.value)
-                for prop in properties
-            )
-
-        leftover = []
         rules = []
-        # empty string
+        leftover = []
+    
         if not css_body:
             return rules, leftover
-        sheet = self._parse_css_string(
-            css_body,
-            validate=not self.disable_validation
-        )
-        for rule in sheet:
-            # handle media rule
-            if rule.type == rule.MEDIA_RULE:
+    
+        # Parse the CSS
+        sheet = self._parse_css_string(css_body, validate=not self.disable_validation)
+    
+        def process_rule(rule, media_rule=None):
+            if rule.type == rule.STYLE_RULE:
+                # Get the selector and style
+                selector_text = rule.selectorText
+                style_text = rule.style.cssText
+            
+                # Remove trailing semicolon if present
+                if style_text.endswith(';'):
+                    style_text = style_text[:-1]
+            
+                # Check if this is a star selector
+                if '*' in selector_text and not self.include_star_selectors:
+                    if media_rule:
+                        leftover.append(media_rule)
+                    else:
+                        leftover.append((selector_text, style_text))
+                    return
+            
+                # Check for pseudoclasses
+                has_pseudoclass = False
+                if self.exclude_pseudoclasses and ':' in selector_text:
+                    # Check if it contains pseudoclasses we should exclude
+                    pseudo_parts = selector_text.split(':')
+                    if len(pseudo_parts) > 1:
+                        pseudoclass = ':' + pseudo_parts[1].split()[0]
+                        # Allow certain pseudoclasses that we can handle
+                        if pseudoclass not in FILTER_PSEUDOSELECTORS:
+                            has_pseudoclass = True
+            
+                if has_pseudoclass:
+                    if media_rule:
+                        leftover.append(media_rule)
+                    else:
+                        leftover.append((selector_text, style_text))
+                    return
+            
+                # Calculate specificity (a, b, c, d) where:
+                # a = inline styles (always 0 for our case)
+                # b = IDs
+                # c = classes, attributes, pseudo-classes
+                # d = elements and pseudo-elements
+                # We add ruleset_index as a tie-breaker
+                specificity = [0, 0, 0, 0, ruleset_index]
+            
+                # Count IDs
+                specificity[1] = selector_text.count('#')
+            
+                # Count classes and attributes
+                specificity[2] = (selector_text.count('.') + 
+                                selector_text.count('[') +
+                                len([x for x in selector_text.split(':') if x and 
+                                     ':' + x.split()[0] in FILTER_PSEUDOSELECTORS]))
+            
+                # Count elements (rough approximation)
+                # This counts word characters at start of selector or after whitespace
+                import re
+                element_matches = _element_selector_regex.findall(selector_text)
+                specificity[3] = len(element_matches)
+            
+                rules.append((tuple(specificity), selector_text, style_text))
+            
+            elif rule.type == rule.MEDIA_RULE:
+                # Media rules should be preserved as-is in leftover
                 leftover.append(rule)
-                continue
-            # only proceed for things we recognize
-            if rule.type != rule.STYLE_RULE:
-                continue
-
-            # normal means it doesn't have "!important"
-            normal_properties = [
-                prop for prop in rule.style.getProperties()
-                if prop.priority != 'important'
-            ]
-            important_properties = [
-                prop for prop in rule.style.getProperties()
-                if prop.priority == 'important'
-            ]
-
-            # Create three strings that we can use to add to the `rules`
-            # list later as ready blocks of css.
-            bulk_normal = join_css_properties(normal_properties)
-            bulk_important = join_css_properties(important_properties)
-            bulk_all = join_css_properties(
-                normal_properties + important_properties
-            )
-
-            selectors = (
-                x.strip()
-                for x in rule.selectorText.split(',')
-                if x.strip() and not x.strip().startswith('@')
-            )
-            for selector in selectors:
-                if (':' in selector and self.exclude_pseudoclasses and
-                    ':' + selector.split(':', 1)[1]
-                        not in FILTER_PSEUDOSELECTORS):
-                    # a pseudoclass
-                    leftover.append((selector, bulk_all))
-                    continue
-                elif '*' in selector and not self.include_star_selectors:
-                    continue
-                # Crudely calculate specificity
-                id_count = selector.count('#')
-                class_count = selector.count('.')
-                element_count = len(_element_selector_regex.findall(selector))
-
-                # Within one rule individual properties have different
-                # priority depending on !important.
-                # So we split each rule into two: one that includes all
-                # the !important declarations and another that doesn't.
-                for is_important, bulk in (
-                    (1, bulk_important), (0, bulk_normal)
-                ):
-                    if not bulk:
-                        # don't bother adding empty css rules
-                        continue
-                    specificity = (
-                        is_important,
-                        id_count,
-                        class_count,
-                        element_count,
-                        ruleset_index,
-                        len(rules)  # this is the rule's index number
-                    )
-                    rules.append((specificity, selector, bulk))
-
+            elif rule.type == rule.IMPORT_RULE:
+                # Import rules should be preserved
+                leftover.append(rule)
+            elif rule.type == rule.COMMENT:
+                # Comments can be ignored
+                pass
+            else:
+                # Other rule types should be preserved
+                leftover.append(rule)
+    
+        # Process all rules in the stylesheet
+        for rule in sheet:
+            if rule.type == rule.MEDIA_RULE:
+                # Handle media rules - they go to leftover but we also need to 
+                # process their contents if they match our criteria
+                media_text = rule.media.mediaText
+                if not media_text or media_text == 'screen':
+                    # Process rules within this media query
+                    for media_rule in rule:
+                        process_rule(media_rule, rule)
+                else:
+                    leftover.append(rule)
+            else:
+                process_rule(rule)
+    
         return rules, leftover
 
     def transform(self, pretty_print=True, **kwargs):
@@ -437,16 +450,19 @@ class Premailer(object):
             return out
 
     def _load_external_url(self, url):
-        r = urlopen(url)
-        _, params = cgi.parse_header(r.headers.get('Content-Type', ''))
-        encoding = params.get('charset', 'utf-8')
-        if 'gzip' in r.info().get('Content-Encoding', ''):
-            buf = BytesIO(r.read())
-            f = gzip.GzipFile(fileobj=buf)
-            out = f.read().decode(encoding)
-        else:
-            out = r.read().decode(encoding)
-        return out
+        """TODO: Implement this function"""
+        response = urlopen(url)
+        content = response.read()
+    
+        # Handle gzip compression
+        if response.info().get('Content-Encoding') == 'gzip':
+            content = gzip.decompress(content)
+    
+        # Decode to string
+        if isinstance(content, bytes):
+            content = content.decode('utf-8')
+    
+        return content
 
     def _load_external(self, url):
         """loads an external stylesheet from a remote url or local path
