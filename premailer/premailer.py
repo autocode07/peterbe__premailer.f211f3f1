@@ -486,11 +486,6 @@ class Premailer(object):
         Note, the style_content can contain pseudoclasses like:
         '{color:red; border:1px solid green} :visited{border:1px solid green}'
         """
-        if (
-            style_content.count('}') and
-            style_content.count('{') == style_content.count('}')
-        ):
-            style_content = style_content.split('}')[0][1:]
 
         attributes = OrderedDict()
         for key, value in [x.split(':') for x in style_content.split(';')
@@ -499,15 +494,6 @@ class Premailer(object):
 
             if key == 'text-align':
                 attributes['align'] = value.strip()
-            elif key == 'vertical-align':
-                attributes['valign'] = value.strip()
-            elif key == 'background-color':
-                attributes['bgcolor'] = value.strip()
-            elif key == 'width' or key == 'height':
-                value = value.strip()
-                if value.endswith('px'):
-                    value = value[:-2]
-                attributes[key] = value
 
         for key, value in attributes.items():
             if (
