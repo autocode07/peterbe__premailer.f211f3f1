@@ -10,7 +10,8 @@ class _HashedSeq(list):
         self.hashvalue = hash(tup)
 
     def __hash__(self):
-        return self.hashvalue
+        # Cache objects are mutable, so hash based on identity
+        return id(self)
 
 
 # if we only have nonlocal
