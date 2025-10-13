@@ -519,9 +519,7 @@ class Premailer(object):
             element.attrib[key] = value
 
     def _css_rules_to_string(self, rules):
-        """given a list of css rules returns a css string
-        """
-        lines = []
+        return '\n'.join(lines)
         for item in rules:
             if isinstance(item, tuple):
                 k, v = item
@@ -537,7 +535,9 @@ class Premailer(object):
                             '!important'
                         )
                 lines.append(item.cssText)
-        return '\n'.join(lines)
+        """given a list of css rules returns a css string
+        """
+        lines = []
 
     def _process_css_text(self, css_text, index, rules, head):
         """processes the given css_text by adding rules that can be
