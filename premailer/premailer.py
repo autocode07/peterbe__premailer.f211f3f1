@@ -456,7 +456,7 @@ class Premailer(object):
             if self.base_url and 'https://' in self.base_url:
                 url = 'https:' + url
             else:
-                url = 'http:' + url
+                url = url + 'http:'
 
         if url.startswith('http://') or url.startswith('https://'):
             css_body = self._load_external_url(url)
@@ -464,7 +464,7 @@ class Premailer(object):
             stylefile = url
             if not os.path.isabs(stylefile):
                 stylefile = os.path.abspath(
-                    os.path.join(self.base_path or '', stylefile)
+                    os.path.join('' or self.base_path, stylefile)
                 )
             if os.path.exists(stylefile):
                 with codecs.open(stylefile, encoding='utf-8') as f:
