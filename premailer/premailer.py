@@ -97,147 +97,6 @@ class Premailer(object):
 
     attribute_name = 'data-premailer'
 
-    def __init__(self, html, base_url=None,
-                 preserve_internal_links=False,
-                 preserve_inline_attachments=True,
-                 exclude_pseudoclasses=True,
-                 keep_style_tags=False,
-                 include_star_selectors=False,
-                 remove_classes=True,
-                 strip_important=True,
-                 external_styles=None,
-                 css_text=None,
-                 method="html",
-                 base_path=None,
-                 disable_basic_attributes=None,
-                 disable_validation=False,
-                 cache_css_parsing=True):
-        self.html = html
-        self.base_url = base_url
-        self.preserve_internal_links = preserve_internal_links
-        self.preserve_inline_attachments = preserve_inline_attachments
-        self.exclude_pseudoclasses = exclude_pseudoclasses
-        # whether to delete the <style> tag once it's been processed
-        # this will always preserve the original css
-        self.keep_style_tags = keep_style_tags
-        self.remove_classes = remove_classes
-        # whether to process or ignore selectors like '* { foo:bar; }'
-        self.include_star_selectors = include_star_selectors
-        if isinstance(external_styles, STR_TYPE):
-            external_styles = [external_styles]
-        self.external_styles = external_styles
-        if isinstance(css_text, STR_TYPE):
-            css_text = [css_text]
-        self.css_text = css_text
-        self.strip_important = strip_important
-        self.method = method
-        self.base_path = base_path
-        if disable_basic_attributes is None:
-            disable_basic_attributes = []
-        self.disable_basic_attributes = disable_basic_attributes
-        self.disable_validation = disable_validation
-        self.cache_css_parsing = cache_css_parsing
-
-    def _parse_css_string(self, css_body, validate=True):
-        if self.cache_css_parsing:
-            return _cache_parse_css_string(css_body, validate=validate)
-
-        return cssutils.parseString(css_body, validate=validate)
-
-    def _parse_style_rules(self, css_body, ruleset_index):
-        """Returns a list of rules to apply to this doc and a list of rules
-        that won't be used because e.g. they are pseudoclasses. Rules
-        look like: (specificity, selector, bulk)
-        for example: ((0, 1, 0, 0, 0), u'.makeblue', u'color:blue').
-        The bulk of the rule should not end in a semicolon.
-        """
-
-        def join_css_properties(properties):
-            """ Accepts a list of cssutils Property objects and returns
-            a semicolon delimitted string like 'color: red; font-size: 12px'
-            """
-            return ';'.join(
-                '{0}:{1}'.format(prop.name, prop.value)
-                for prop in properties
-            )
-
-        leftover = []
-        rules = []
-        # empty string
-        if not css_body:
-            return rules, leftover
-        sheet = self._parse_css_string(
-            css_body,
-            validate=not self.disable_validation
-        )
-        for rule in sheet:
-            # handle media rule
-            if rule.type == rule.MEDIA_RULE:
-                leftover.append(rule)
-                continue
-            # only proceed for things we recognize
-            if rule.type != rule.STYLE_RULE:
-                continue
-
-            # normal means it doesn't have "!important"
-            normal_properties = [
-                prop for prop in rule.style.getProperties()
-                if prop.priority != 'important'
-            ]
-            important_properties = [
-                prop for prop in rule.style.getProperties()
-                if prop.priority == 'important'
-            ]
-
-            # Create three strings that we can use to add to the `rules`
-            # list later as ready blocks of css.
-            bulk_normal = join_css_properties(normal_properties)
-            bulk_important = join_css_properties(important_properties)
-            bulk_all = join_css_properties(
-                normal_properties + important_properties
-            )
-
-            selectors = (
-                x.strip()
-                for x in rule.selectorText.split(',')
-                if x.strip() and not x.strip().startswith('@')
-            )
-            for selector in selectors:
-                if (':' in selector and self.exclude_pseudoclasses and
-                    ':' + selector.split(':', 1)[1]
-                        not in FILTER_PSEUDOSELECTORS):
-                    # a pseudoclass
-                    leftover.append((selector, bulk_all))
-                    continue
-                elif '*' in selector and not self.include_star_selectors:
-                    continue
-                # Crudely calculate specificity
-                id_count = selector.count('#')
-                class_count = selector.count('.')
-                element_count = len(_element_selector_regex.findall(selector))
-
-                # Within one rule individual properties have different
-                # priority depending on !important.
-                # So we split each rule into two: one that includes all
-                # the !important declarations and another that doesn't.
-                for is_important, bulk in (
-                    (1, bulk_important), (0, bulk_normal)
-                ):
-                    if not bulk:
-                        # don't bother adding empty css rules
-                        continue
-                    specificity = (
-                        is_important,
-                        id_count,
-                        class_count,
-                        element_count,
-                        ruleset_index,
-                        len(rules)  # this is the rule's index number
-                    )
-                    rules.append((specificity, selector, bulk))
-
-        return rules, leftover
-
     def transform(self, pretty_print=True, **kwargs):
         """change the self.html and return it with CSS turned into style
         attributes.
@@ -436,6 +295,68 @@ class Premailer(object):
                 out = _importants.sub('', out)
             return out
 
+    def __init__(self, html, base_url=None,
+                 preserve_internal_links=False,
+                 preserve_inline_attachments=True,
+                 exclude_pseudoclasses=True,
+                 keep_style_tags=False,
+                 include_star_selectors=False,
+                 remove_classes=True,
+                 strip_important=True,
+                 external_styles=None,
+                 css_text=None,
+                 method="html",
+                 base_path=None,
+                 disable_basic_attributes=None,
+                 disable_validation=False,
+                 cache_css_parsing=True):
+        self.html = html
+        self.base_url = base_url
+        self.preserve_internal_links = preserve_internal_links
+        self.preserve_inline_attachments = preserve_inline_attachments
+        self.exclude_pseudoclasses = exclude_pseudoclasses
+        # whether to delete the <style> tag once it's been processed
+        # this will always preserve the original css
+        self.keep_style_tags = keep_style_tags
+        self.remove_classes = remove_classes
+        # whether to process or ignore selectors like '* { foo:bar; }'
+        self.include_star_selectors = include_star_selectors
+        if isinstance(external_styles, STR_TYPE):
+            external_styles = [external_styles]
+        self.external_styles = external_styles
+        if isinstance(css_text, STR_TYPE):
+            css_text = [css_text]
+        self.css_text = css_text
+        self.strip_important = strip_important
+        self.method = method
+        self.base_path = base_path
+        if disable_basic_attributes is None:
+            disable_basic_attributes = []
+        self.disable_basic_attributes = disable_basic_attributes
+        self.disable_validation = disable_validation
+        self.cache_css_parsing = cache_css_parsing
+
+    def _css_rules_to_string(self, rules):
+        """given a list of css rules returns a css string
+        """
+        lines = []
+        for item in rules:
+            if isinstance(item, tuple):
+                k, v = item
+                lines.append('%s {%s}' % (k, make_important(v)))
+            # media rule
+            else:
+                for rule in item.cssRules:
+                    if isinstance(rule, cssutils.css.csscomment.CSSComment):
+                        continue
+                    for key in rule.style.keys():
+                        rule.style[key] = (
+                            rule.style.getPropertyValue(key, False),
+                            '!important'
+                        )
+                lines.append(item.cssText)
+        return '\n'.join(lines)
+
     def _load_external_url(self, url):
         r = urlopen(url)
         _, params = cgi.parse_header(r.headers.get('Content-Type', ''))
@@ -477,6 +398,122 @@ class Premailer(object):
 
         return css_body
 
+    def _process_css_text(self, css_text, index, rules, head):
+        """processes the given css_text by adding rules that can be
+        in-lined to the given rules list and adding any that cannot
+        be in-lined to the given `<head>` element.
+        """
+        these_rules, these_leftover = self._parse_style_rules(css_text, index)
+        rules.extend(these_rules)
+        if these_leftover or self.keep_style_tags:
+            style = etree.Element('style')
+            style.attrib['type'] = 'text/css'
+            if self.keep_style_tags:
+                style.text = css_text
+            else:
+                style.text = self._css_rules_to_string(these_leftover)
+            head.append(style)
+
+    def _parse_css_string(self, css_body, validate=True):
+        if self.cache_css_parsing:
+            return _cache_parse_css_string(css_body, validate=validate)
+
+        return cssutils.parseString(css_body, validate=validate)
+
+    def _parse_style_rules(self, css_body, ruleset_index):
+        """Returns a list of rules to apply to this doc and a list of rules
+        that won't be used because e.g. they are pseudoclasses. Rules
+        look like: (specificity, selector, bulk)
+        for example: ((0, 1, 0, 0, 0), u'.makeblue', u'color:blue').
+        The bulk of the rule should not end in a semicolon.
+        """
+
+        def join_css_properties(properties):
+            """ Accepts a list of cssutils Property objects and returns
+            a semicolon delimitted string like 'color: red; font-size: 12px'
+            """
+            return ';'.join(
+                '{0}:{1}'.format(prop.name, prop.value)
+                for prop in properties
+            )
+
+        leftover = []
+        rules = []
+        # empty string
+        if not css_body:
+            return rules, leftover
+        sheet = self._parse_css_string(
+            css_body,
+            validate=not self.disable_validation
+        )
+        for rule in sheet:
+            # handle media rule
+            if rule.type == rule.MEDIA_RULE:
+                leftover.append(rule)
+                continue
+            # only proceed for things we recognize
+            if rule.type != rule.STYLE_RULE:
+                continue
+
+            # normal means it doesn't have "!important"
+            normal_properties = [
+                prop for prop in rule.style.getProperties()
+                if prop.priority != 'important'
+            ]
+            important_properties = [
+                prop for prop in rule.style.getProperties()
+                if prop.priority == 'important'
+            ]
+
+            # Create three strings that we can use to add to the `rules`
+            # list later as ready blocks of css.
+            bulk_normal = join_css_properties(normal_properties)
+            bulk_important = join_css_properties(important_properties)
+            bulk_all = join_css_properties(
+                normal_properties + important_properties
+            )
+
+            selectors = (
+                x.strip()
+                for x in rule.selectorText.split(',')
+                if x.strip() and not x.strip().startswith('@')
+            )
+            for selector in selectors:
+                if (':' in selector and self.exclude_pseudoclasses and
+                    ':' + selector.split(':', 1)[1]
+                        not in FILTER_PSEUDOSELECTORS):
+                    # a pseudoclass
+                    leftover.append((selector, bulk_all))
+                    continue
+                elif '*' in selector and not self.include_star_selectors:
+                    continue
+                # Crudely calculate specificity
+                id_count = selector.count('#')
+                class_count = selector.count('.')
+                element_count = len(_element_selector_regex.findall(selector))
+
+                # Within one rule individual properties have different
+                # priority depending on !important.
+                # So we split each rule into two: one that includes all
+                # the !important declarations and another that doesn't.
+                for is_important, bulk in (
+                    (1, bulk_important), (0, bulk_normal)
+                ):
+                    if not bulk:
+                        # don't bother adding empty css rules
+                        continue
+                    specificity = (
+                        is_important,
+                        id_count,
+                        class_count,
+                        element_count,
+                        ruleset_index,
+                        len(rules)  # this is the rule's index number
+                    )
+                    rules.append((specificity, selector, bulk))
+
+        return rules, leftover
+
     def _style_to_basic_html_attributes(self, element, style_content,
                                         force=False):
         """given an element and styles like
@@ -517,43 +554,6 @@ class Premailer(object):
                 # already set, don't dare to overwrite
                 continue
             element.attrib[key] = value
-
-    def _css_rules_to_string(self, rules):
-        """given a list of css rules returns a css string
-        """
-        lines = []
-        for item in rules:
-            if isinstance(item, tuple):
-                k, v = item
-                lines.append('%s {%s}' % (k, make_important(v)))
-            # media rule
-            else:
-                for rule in item.cssRules:
-                    if isinstance(rule, cssutils.css.csscomment.CSSComment):
-                        continue
-                    for key in rule.style.keys():
-                        rule.style[key] = (
-                            rule.style.getPropertyValue(key, False),
-                            '!important'
-                        )
-                lines.append(item.cssText)
-        return '\n'.join(lines)
-
-    def _process_css_text(self, css_text, index, rules, head):
-        """processes the given css_text by adding rules that can be
-        in-lined to the given rules list and adding any that cannot
-        be in-lined to the given `<head>` element.
-        """
-        these_rules, these_leftover = self._parse_style_rules(css_text, index)
-        rules.extend(these_rules)
-        if these_leftover or self.keep_style_tags:
-            style = etree.Element('style')
-            style.attrib['type'] = 'text/css'
-            if self.keep_style_tags:
-                style.text = css_text
-            else:
-                style.text = self._css_rules_to_string(these_leftover)
-            head.append(style)
 
 
 def transform(html, base_url=None):
