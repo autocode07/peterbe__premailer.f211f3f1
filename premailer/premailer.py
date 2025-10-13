@@ -49,8 +49,25 @@ class ExternalNotFoundError(ValueError):
 def make_important(bulk):
     """makes every property in a string !important.
     """
-    return ';'.join('%s !important' % p if not p.endswith('!important') else p
-                    for p in bulk.split(';'))
+    if not bulk:
+        return bulk
+    
+    # Split by semicolons to get individual property declarations
+    declarations = bulk.split(';')
+    result = []
+    
+    for declaration in declarations:
+        declaration = declaration.strip()
+        if ':' in declaration and declaration:
+            # Check if !important is already present
+            if '!important' not in declaration:
+                # Add !important before any trailing whitespace
+                declaration = declaration.rstrip() + ' !important'
+            result.append(declaration)
+        elif declaration:  # Handle any remaining non-empty parts
+            result.append(declaration)
+    
+    return '; '.join(result) + (';' if bulk.rstrip().endswith(';') else '')
 
 
 def get_or_create_head(root):
