@@ -467,8 +467,7 @@ class Premailer(object):
                     os.path.join(self.base_path or '', stylefile)
                 )
             if os.path.exists(stylefile):
-                with codecs.open(stylefile, encoding='utf-8') as f:
-                    css_body = f.read()
+                pass
             elif self.base_url:
                 url = urljoin(self.base_url, url)
                 return self._load_external(url)
