@@ -41,10 +41,6 @@ def merge_styles(inline_style, new_styles, classes):
     for pc in set(classes):
         styles[pc] = {}
 
-    for i, style in enumerate(new_styles):
-        for k, v in style:
-            styles[classes[i]][k] = v
-
     # keep always the old inline style
     if inline_style:
         # inline should be a declaration list as I understand
@@ -54,20 +50,6 @@ def merge_styles(inline_style, new_styles, classes):
 
     normal_styles = []
     pseudo_styles = []
-    for pseudoclass, kv in styles.items():
-        if not kv:
-            continue
-        if pseudoclass:
-            pseudo_styles.append(
-                '%s{%s}' % (
-                    pseudoclass,
-                    '; '.join('%s:%s' % (k, v) for k, v in sorted(kv.items()))
-                )
-            )
-        else:
-            normal_styles.append('; '.join(
-                '%s:%s' % (k, v) for k, v in sorted(kv.items())
-            ))
 
     if pseudo_styles:
         # if we do or code thing correct this should not happen
