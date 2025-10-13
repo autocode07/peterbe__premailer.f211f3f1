@@ -156,10 +156,14 @@ class Premailer(object):
             """ Accepts a list of cssutils Property objects and returns
             a semicolon delimitted string like 'color: red; font-size: 12px'
             """
-            return ';'.join(
-                '{0}:{1}'.format(prop.name, prop.value)
-                for prop in properties
-            )
+            if not properties:
+                return ''
+    
+            property_strings = []
+            for prop in properties:
+                property_strings.append('%s: %s' % (prop.name, prop.value))
+    
+            return '; '.join(property_strings)
 
         leftover = []
         rules = []
