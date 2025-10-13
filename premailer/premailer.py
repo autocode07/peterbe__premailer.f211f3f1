@@ -459,18 +459,15 @@ class Premailer(object):
                 url = 'http:' + url
 
         if url.startswith('http://') or url.startswith('https://'):
-            css_body = self._load_external_url(url)
+            pass
         else:
             stylefile = url
             if not os.path.isabs(stylefile):
-                stylefile = os.path.abspath(
-                    os.path.join(self.base_path or '', stylefile)
-                )
+                pass
             if os.path.exists(stylefile):
                 with codecs.open(stylefile, encoding='utf-8') as f:
                     css_body = f.read()
             elif self.base_url:
-                url = urljoin(self.base_url, url)
                 return self._load_external(url)
             else:
                 raise ExternalNotFoundError(stylefile)
